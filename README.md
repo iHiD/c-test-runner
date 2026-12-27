@@ -58,7 +58,49 @@ The caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named 
 The program inherits them, and its library uses them to send each call to the caller and read the reply.
 The program's output, error output and exit code are its own.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test` and `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout` and `programs.structured_errors`, separated by tabs.
+
+### Errors (`programs.structured_errors`)
+
+When the program doesn't compile, `bin/build-program.sh` sends an `@error_raised` event for each error.
+When the program crashes, `bin/run-program.sh` sends one.
+The event's fields are the kind, the line, the type and the message, then pairs of a name and a value.
+Each field is escaped, so a tab is written `\t`, a new line `\n` and a backslash `\\`.
+
+| Field | Compile error | Crash |
+|---|---|---|
+| kind | `compile` | `runtime` |
+| line | The line gcc names | The innermost line of `main.c` that was running, or empty |
+| type | Empty | The signal, such as `SIGSEGV` |
+| message | gcc's message | The signal's description, such as `Segmentation fault`, or the assertion that failed |
+| `file` | The file gcc names | `main.c`, when the line is known |
+| `start_column`, `end_line`, `end_column` | Where gcc marks the error, counted from 1, with the end column the last one marked | Not sent |
+| `raw` | The text gcc printed for this error, which still goes to the error output | Not sent |
+
+After a crash, the script sends an `@error_frame_added` event for each place in `main.c` that was running, innermost first.
+Its fields are the line, the file and the function.
+
+```
+@error_raised	compile	3		implicit declaration of function 'jump'	file	main.c	start_column	4	end_line	3	end_column	7	raw	main.c:3:4: error: ...
+@error_raised	compile	4		invalid operands to binary * (have 'char *' and 'int')	file	main.c	start_column	22	end_line	4	end_column	22	raw	main.c:4:22: error: ...
+```
+
+```
+@error_raised	runtime	7	SIGSEGV	Segmentation fault	file	main.c
+@error_frame_added	7	main.c	first
+@error_frame_added	12	main.c	count
+@error_frame_added	18	main.c	main
+```
+
+gcc writes each compile error as data in a SARIF file, which `bin/program_errors.py` reads.
+If the build fails with no error in those files, such as when linking fails, the script sends one error with an empty line and the compiler's whole output as its message.
+
+To find where a program crashed, the build links in [program-support/crash_report.c](program-support/crash_report.c), and builds with debug information and without PIE.
+When the program receives `SIGSEGV`, `SIGBUS`, `SIGFPE`, `SIGILL` or `SIGABRT`, it writes the signal and the addresses on its stack to a file, then dies of the same signal.
+`bin/run-program.sh` then looks the addresses up with `addr2line`.
+When an `assert` fails, the build's `--wrap=__assert_fail` sends it to `crash_report.c` first, which keeps the stack and the assertion, so the error's message is `Assertion failed:` and the assertion.
+A program that calls `abort` itself has a stack that ends in the C library, so its error has the signal and no line.
+A program that the caller stops, or that its library stops after a failed call, sends no error.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
