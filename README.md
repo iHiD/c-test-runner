@@ -60,6 +60,22 @@ The program's output, error output and exit code are its own.
 
 `bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test` and `programs.stdout`, separated by tabs.
 
+### Lines and variables (`programs.executed_lines`)
+
+Once the student's code has compiled, `bin/build-program.sh` builds the program again from a copy of `main.c` in `.worlds/`.
+`bin/trace_lines.py` parses `main.c` with tree-sitter and writes the copy, with calls inserted on the same lines as the code they belong to, so no line moves.
+A call before each statement sends `@line_started` with its line.
+A call after each statement sends `@variable_changed` for each variable the statement may have set: one it assigns or increments, or one it passes to a function, which may change it through a pointer.
+A function's parameters are sent on the line that names the function.
+A `while` or `do` sends its line each time it checks its condition, and a `for` each time it goes round.
+
+`program-support/worlds_trace.h` lets the compiler pick how to show each variable from its type, so the rewriter needs no types.
+Numbers, `bool`, `char`, strings, and arrays of `int` and `double` are shown. Structs and other pointers are left out.
+`program-support/worlds_trace.c` sends a variable only when its value has changed in that call of the function, and stops sending lines after 10,000 with `@lines_stopped`.
+
+If the copy doesn't compile, the build keeps the program built from the student's code, and leaves `programs.executed_lines` out of `@launched`.
+The build lists each feature it added in `program.features`, and `bin/run-program.sh` adds them to `@launched`.
+
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
 ## Known weaknesses
