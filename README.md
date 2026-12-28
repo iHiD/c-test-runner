@@ -70,7 +70,8 @@ A function's parameters are sent on the line that names the function.
 A `while` or `do` sends its line each time it checks its condition, and a `for` each time it goes round.
 
 `program-support/worlds_trace.h` lets the compiler pick how to show each variable from its type, so the rewriter needs no types.
-Numbers, `bool`, `char`, strings, and arrays of `int` and `double` are shown. Structs and other pointers are left out.
+Numbers, `bool`, `char`, strings, and arrays of `int` and `double` are shown.
+Structs and other pointers are left out.
 `program-support/worlds_trace.c` sends a variable only when its value has changed in that call of the function, and stops sending lines after 10,000 with `@lines_stopped`.
 
 If the copy doesn't compile, the build keeps the program built from the student's code, and leaves `programs.executed_lines` out of `@launched`.
