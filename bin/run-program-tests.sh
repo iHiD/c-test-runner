@@ -50,8 +50,15 @@ run_program() {
 
     wait "${program}"
     program_exit_code=$?
-    kill "${caller}" 2> /dev/null
+    # The caller may still be reading what the program sent. Opening a pipe to read and write doesn't wait,
+    # and lets the caller's own opens finish if the program never opened the pipes.
+    # The caller then reads to the end of the calls, and is stopped if it takes too long.
+    exec 5<> "${work_dir}/calls" 6<> "${work_dir}/replies"
+    exec 5>&- 6>&-
+    (sleep 10; kill "${caller}" 2> /dev/null) &
+    timer=$!
     wait "${caller}" 2> /dev/null
+    kill "${timer}" 2> /dev/null
 }
 
 check() {
