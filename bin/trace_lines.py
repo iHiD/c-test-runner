@@ -15,9 +15,22 @@
 # `__worlds_line(__worlds_frame, 13); int x = walk(2); __worlds_set(13, "x", x);`
 
 import sys
+from importlib.machinery import PathFinder
+from importlib.util import module_from_spec
 
-import tree_sitter_c
-from tree_sitter import Language, Parser
+
+# Importing the tree_sitter and tree_sitter_c packages loads typing and importlib.resources,
+# which take most of the script's time, so only their compiled modules are loaded.
+def binding(package):
+    location = PathFinder.find_spec(package).submodule_search_locations
+    spec = PathFinder.find_spec(package + "._binding", location)
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+tree_sitter = binding("tree_sitter")
+Language, Parser = tree_sitter.Language, tree_sitter.Parser
 
 STATEMENTS = {
     "expression_statement", "declaration", "return_statement", "if_statement", "while_statement",
@@ -53,7 +66,7 @@ def storage(declaration):
 class Rewriter:
     def __init__(self, source):
         self.source = source
-        self.tree = Parser(Language(tree_sitter_c.language())).parse(source)
+        self.tree = Parser(Language(binding("tree_sitter_c").language())).parse(source)
         self.inserts = []
         self.globals = set()
 

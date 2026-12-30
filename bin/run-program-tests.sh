@@ -106,6 +106,34 @@ check "long-loop: line events" "$(grep -c '^@line_started' "${work_dir}/received
 check "long-loop: stop event" "$(grep '^@lines_stopped' "${work_dir}/received" | tr '\t' ' ')" "@lines_stopped 9"
 check "long-loop: output" "$(cat "${work_dir}/output")" "499999500000"
 
+echo "own-interop: a program with its own interop.c compiles it"
+cp -r program-tests/maze "${work_dir}/own-interop"
+printf '// A change to the engine'"'"'s file.\n' >> "${work_dir}/own-interop/interop.c"
+build_program "${work_dir}/own-interop"
+check "own-interop: build exit code" "${build_exit_code}" 0
+check "own-interop: interop object" "$(ls "${work_dir}/program/.worlds/interop.o" 2> /dev/null)" "${work_dir}/program/.worlds/interop.o"
+run_program 'ok\ttrue'
+diff "${work_dir}/received" program-tests/maze/expected_calls.txt || exit_code=1
+
+echo "warnings: the build shows the warnings for the student's code, and still sends lines"
+build_program program-tests/warnings
+check "warnings: build exit code" "${build_exit_code}" 0
+check "warnings: features" "$(cat "${work_dir}/program/program.features")" "programs.executed_lines"
+grep -q "main.c:3:[0-9]*: warning: unused variable 'unused'" "${work_dir}/build-output" || {
+    echo "warnings: the build's output has no warning for line 3"
+    cat "${work_dir}/build-output"
+    exit_code=1
+}
+
+echo "undefined-function: the linker's error and exit code come back from the build"
+build_program program-tests/undefined-function
+check "undefined-function: build exit code" "${build_exit_code}" 1
+grep -q "undefined reference to .jump'" "${work_dir}/build-output" || {
+    echo "undefined-function: the build's output has no error for jump"
+    cat "${work_dir}/build-output"
+    exit_code=1
+}
+
 echo "does-not-compile: the compiler's error and exit code come back from the build"
 build_program program-tests/does-not-compile
 check "does-not-compile: build exit code" "${build_exit_code}" 1

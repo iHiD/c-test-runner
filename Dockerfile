@@ -11,4 +11,8 @@ ADD ${UNITY_URL}/unity.c ${UNITY_URL}/unity.h ${UNITY_URL}/unity_internals.h tes
 RUN gcc -std=c99 -g -Wall -Wextra -pedantic -Werror -Wmissing-declarations -DUNITY_SUPPORT_64 -DUNITY_OUTPUT_COLOR -c test-framework/unity.c -o unity.o
 COPY . .
 RUN gcc -std=c99 -O1 -Wall -Wextra -c program-support/worlds_trace.c -o program-support/worlds_trace.o
+# Compile the Worlds engine's interop.c once, so builds of a program with the same interop.c and interop.h can link it.
+ARG INTEROP_URL=https://raw.githubusercontent.com/exercism/worlds/b794f6210410c2ffc076393ea0e02d76b8d94980/languages/c/files
+ADD ${INTEROP_URL}/interop.c ${INTEROP_URL}/interop.h program-support/interop/
+RUN gcc -std=c99 -g -c program-support/interop/interop.c -o program-support/interop/interop.o
 ENTRYPOINT ["/opt/test-runner/bin/run.sh"]
