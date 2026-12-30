@@ -59,8 +59,15 @@ run_program() {
 
     wait "${program}"
     program_exit_code=$?
-    kill "${caller}" 2> /dev/null
+    # The caller may still be reading what the program sent. Opening a pipe to read and write doesn't wait,
+    # and lets the caller's own opens finish if the program never opened the pipes.
+    # The caller then reads to the end of the calls, and is stopped if it takes too long.
+    exec 5<> "${work_dir}/calls" 6<> "${work_dir}/replies"
+    exec 5>&- 6>&-
+    (sleep 10; kill "${caller}" 2> /dev/null) &
+    timer=$!
     wait "${caller}" 2> /dev/null
+    kill "${timer}" 2> /dev/null
 }
 
 check() {
@@ -80,17 +87,69 @@ echo "maze: comparing the calls to expected_calls.txt"
 run_program 'ok\ttrue'
 diff "${work_dir}/received" program-tests/maze/expected_calls.txt || exit_code=1
 check "maze: exit code" "${program_exit_code}" 0
-check "maze: output" "$(cat "${work_dir}/output")" "Finished"
+check "maze: output" "$(cat "${work_dir}/output")" ""
 
 echo "maze: a failed call stops the program"
 run_program 'error\tYou walked into a wall'
-check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test programs.stdout programs.structured_errors,program_started 0,move 7,"
+check "maze, failed call: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test programs.stdout programs.structured_errors programs.executed_lines programs.stdout_per_line,program_started 0,@line_started 7,move 7,"
 check "maze, failed call: exit code" "${program_exit_code}" 1
 
 echo "maze: a done reply ends the program"
 run_program 'done'
-check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test programs.stdout programs.structured_errors,program_started 0,move 7,"
+check "maze, done: calls" "$(tr '\n\t' ', ' < "${work_dir}/received")" "@launched tests.results_per_test programs.stdout programs.structured_errors programs.executed_lines programs.stdout_per_line,program_started 0,@line_started 7,move 7,"
 check "maze, done: exit code" "${program_exit_code}" 0
+
+echo "prints: each print to stdout is sent with its line, and other output is left alone"
+build_program program-tests/prints
+check "prints: build exit code" "${build_exit_code}" 0
+run_program 'ok'
+diff "${work_dir}/received" program-tests/prints/expected_calls.txt || exit_code=1
+check "prints: exit code" "${program_exit_code}" 0
+check "prints: output" "$(cat "${work_dir}/output")" "$(printf 'to stderr\nplain')"
+
+echo "lines: each line is sent as it starts, then the variables it set"
+build_program program-tests/lines
+check "lines: build exit code" "${build_exit_code}" 0
+run_program 'ok\tfalse'
+diff "${work_dir}/received" program-tests/lines/expected_calls.txt || exit_code=1
+check "lines: exit code" "${program_exit_code}" 0
+check "lines: output" "$(cat "${work_dir}/output")" ""
+
+echo "long-loop: lines stop being sent after 10,000"
+build_program program-tests/long-loop
+check "long-loop: build exit code" "${build_exit_code}" 0
+run_program 'ok'
+check "long-loop: line events" "$(grep -c '^@line_started' "${work_dir}/received")" 10000
+check "long-loop: stop event" "$(grep '^@lines_stopped' "${work_dir}/received" | tr '\t' ' ')" "@lines_stopped 9"
+check "long-loop: print" "$(grep '^@stdout_written' "${work_dir}/received" | tr '\t' ' ')" "@stdout_written 10 499999500000\\n"
+
+echo "own-interop: a program with its own interop.c compiles it"
+cp -r program-tests/maze "${work_dir}/own-interop"
+printf '// A change to the engine'"'"'s file.\n' >> "${work_dir}/own-interop/interop.c"
+build_program "${work_dir}/own-interop"
+check "own-interop: build exit code" "${build_exit_code}" 0
+check "own-interop: interop object" "$(ls "${work_dir}/program/.worlds/interop.o" 2> /dev/null)" "${work_dir}/program/.worlds/interop.o"
+run_program 'ok\ttrue'
+diff "${work_dir}/received" program-tests/maze/expected_calls.txt || exit_code=1
+
+echo "warnings: the build shows the warnings for the student's code, and still sends lines"
+build_program program-tests/warnings
+check "warnings: build exit code" "${build_exit_code}" 0
+check "warnings: features" "$(tr '\n' ' ' < "${work_dir}/program/program.features")" "programs.executed_lines programs.stdout_per_line "
+grep -q "main.c:3:[0-9]*: warning: unused variable 'unused'" "${work_dir}/build-output" || {
+    echo "warnings: the build's output has no warning for line 3"
+    cat "${work_dir}/build-output"
+    exit_code=1
+}
+
+echo "undefined-function: the linker's error and exit code come back from the build"
+build_program program-tests/undefined-function
+check "undefined-function: build exit code" "${build_exit_code}" 1
+grep -q "undefined reference to .jump'" "${work_dir}/build-output" || {
+    echo "undefined-function: the build's output has no error for jump"
+    cat "${work_dir}/build-output"
+    exit_code=1
+}
 
 echo "does-not-compile: the compiler's error and exit code come back from the build"
 build_program program-tests/does-not-compile

@@ -102,6 +102,25 @@ When an `assert` fails, the build's `--wrap=__assert_fail` sends it to `crash_re
 A program that calls `abort` itself has a stack that ends in the C library, so its error has the signal and no line.
 A program that the caller stops, or that its library stops after a failed call, sends no error.
 
+### Lines and variables (`programs.executed_lines`)
+
+`bin/build-program.sh` builds the program from a copy of `main.c` in `.worlds/`, once the student's own code has compiled.
+`bin/trace_lines.py` parses `main.c` with tree-sitter and writes the copy, with calls inserted on the same lines as the code they belong to, so no line moves.
+A call before each statement sends `@line_started` with its line.
+A call after each statement sends `@variable_changed` for each variable the statement may have set: one it assigns or increments, or one it passes to a function, which may change it through a pointer.
+A function's parameters are sent on the line that names the function.
+A `while` or `do` sends its line each time it checks its condition, and a `for` each time it goes round.
+
+`program-support/worlds_trace.h` lets the compiler pick how to show each variable from its type, so the rewriter needs no types.
+Numbers, `bool`, `char`, strings, and arrays of `int` and `double` are shown.
+Structs and other pointers are left out.
+`program-support/worlds_trace.c` sends a variable only when its value has changed in that call of the function, and stops sending lines after 10,000 with `@lines_stopped`.
+
+The student's code compiles in the background while the copy is written and compiled, and both are linked with the same objects.
+The image has the Worlds engine's `interop.c` compiled, and a build links it when the program's `interop.c` and `interop.h` are the same.
+If the copy doesn't compile, the build links the program from the student's code, and leaves `programs.executed_lines` out of `@launched`.
+The build lists each feature it added in `program.features`, and `bin/run-program.sh` adds them to `@launched`.
+
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
 ## Known weaknesses

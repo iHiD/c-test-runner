@@ -1,0 +1,60 @@
+@launched	tests.results_per_test	programs.stdout	programs.executed_lines
+program_started	0
+@line_started	25
+@variable_changed	15	steps	2
+@line_started	17
+@variable_changed	17	done	0
+@line_started	18
+@variable_changed	18	i	0
+@line_started	19
+@variable_changed	19	done	1
+@line_started	18
+@variable_changed	18	i	1
+@line_started	19
+@variable_changed	19	done	2
+@line_started	18
+@variable_changed	18	i	2
+@line_started	20
+@variable_changed	25	x	2
+@line_started	26
+@variable_changed	26	half	1
+@line_started	27
+@variable_changed	27	x	0
+@line_started	29
+@variable_changed	29	name	"bob"
+@line_started	30
+@variable_changed	30	letter	'q'
+@line_started	31
+@variable_changed	31	ok	true
+@line_started	32
+@variable_changed	32	numbers	{1, 2, 3}
+@line_started	33
+@variable_changed	33	numbers	{1, 20, 3}
+@line_started	34
+@line_started	35
+@line_started	36
+@line_started	37
+@variable_changed	37	buffer	"hi\\tthere"
+@line_started	38
+@line_started	13
+@variable_changed	38	x	1
+@line_started	39
+@variable_changed	39	total	3
+@line_started	40
+can_move	40
+@line_started	42
+@variable_changed	42	n	0
+@line_started	43
+@line_started	44
+@variable_changed	44	n	1
+@line_started	45
+@line_started	44
+@variable_changed	44	n	2
+@line_started	45
+@line_started	46
+@line_started	48
+@variable_changed	48	x	7
+@line_started	49
+@line_started	53
+@line_started	54
+@line_started	55
