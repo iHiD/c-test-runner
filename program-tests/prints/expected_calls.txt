@@ -1,0 +1,24 @@
+@launched	tests.results_per_test	programs.stdout	programs.structured_errors	programs.executed_lines	programs.stdout_per_line
+program_started	0
+@line_started	9
+@stdout_written	9	one 1\n
+@line_started	10
+@stdout_written	10	two lines\n
+@line_started	12
+@stdout_written	12	a\ttab\n
+@line_started	13
+@stdout_written	13	!
+@line_started	14
+@stdout_written	14	to stdout\n
+@line_started	15
+@line_started	16
+@stdout_written	16	back\\slash\n
+@line_started	17
+@stdout_written	17	written\n
+@line_started	18
+move	18
+@stdout_written	18	after move\n
+@line_started	19
+@line_started	20
+@line_started	21
+@line_started	22

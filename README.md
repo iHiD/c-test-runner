@@ -121,6 +121,17 @@ The image has the Worlds engine's `interop.c` compiled, and a build links it whe
 If the copy doesn't compile, the build links the program from the student's code, and leaves `programs.executed_lines` out of `@launched`.
 The build lists each feature it added in `program.features`, and `bin/run-program.sh` adds them to `@launched`.
 
+### Prints and their lines (`programs.stdout_per_line`)
+
+Once the student's code has compiled, `bin/build-program.sh` builds the program again from a copy of `main.c` in `.worlds/`.
+The copy starts with `program-support/worlds_stdout.h`, which turns `printf`, `puts`, `putchar`, `fprintf`, `fputs`, `fputc`, `putc`, `vprintf`, `vfprintf` and `fwrite` into macros that pass `__LINE__`.
+When one of them writes to `stdout`, `program-support/worlds_stdout.c` sends `@stdout_written`, the line and the escaped text on the calls pipe, in place of the output.
+gcc gives `__LINE__` the line of the call's name when a call spans several lines.
+Prints to other streams, and writes that bypass these functions, go where they always went.
+
+If the copy doesn't compile, the build keeps the program built from the student's code, and leaves `programs.stdout_per_line` out of `@launched`.
+The build lists each feature it added in `program.features`, and `bin/run-program.sh` adds them to `@launched`.
+
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
 ## Known weaknesses
